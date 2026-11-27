@@ -1,6 +1,6 @@
-# pdfharvest
+# parse-pdf
 
-**Merge PDFs, extract text and images, and OCR scans in your browser.**
+**Merge PDFs, preserve filled forms, extract text and images, and recognize scanned text with OCR. Files stay in your browser.**
 
 [Open the app](https://heyfoz.github.io/parse-pdf/) · [Source](https://github.com/heyfoz/parse-pdf)
 
@@ -20,7 +20,7 @@ upload endpoint, account, API key, or backend service.
 
 ## Use it
 
-1. [Open pdfharvest](https://heyfoz.github.io/parse-pdf/).
+1. [Open parse-pdf](https://heyfoz.github.io/parse-pdf/).
 2. Add your PDFs and use the arrow buttons to arrange their order.
 3. Choose **Merge into PDF**, or configure OCR and choose **Extract**.
 4. Download the result. All source files remain unchanged.

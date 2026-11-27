@@ -1,5 +1,5 @@
 /**
- * pdfharvest - browser edition.
+ * parse-pdf - browser edition.
  *
  * Everything runs client-side: pdf.js pulls the text layer and the embedded
  * images, and tesseract.js OCRs any page that has no usable text plus each
@@ -1163,7 +1163,7 @@ async function downloadZip() {
   }
 
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-  download(blob, 'pdfharvest-export.zip');
+  download(blob, 'parse-pdf-export.zip');
   toast('ZIP downloaded');
 }
 

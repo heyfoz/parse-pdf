@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tiny static server for the pdfharvest browser app.
+"""Tiny static server for the parse-pdf browser app.
 
 ES modules and web workers are blocked under file:// URLs, so the page needs to
 be served over http. This uses only the standard library, so it runs anywhere
@@ -55,7 +55,7 @@ def main(argv: list[str]) -> int:
     try:
         with socketserver.TCPServer(("127.0.0.1", port), handler) as httpd:
             url = f"http://localhost:{port}/"
-            print(f"pdfharvest — serving {ROOT}")
+            print(f"parse-pdf — serving {ROOT}")
             print(f"  {url}")
             print("  Ctrl+C to stop\n")
             if should_open:

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Merge PDFs and extract text, images and OCR locally in your browser.",
+  "description": "Merge PDFs, preserve filled forms, extract text and images, and recognize scanned text with OCR. Files stay in your browser.",
   "license": "MIT",
   "engines": { "node": ">=22" },
   "scripts": {
