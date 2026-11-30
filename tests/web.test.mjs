@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import pdfLib from '../browser/vendor/pdf-lib.min.js';
 import createQpdf from '../browser/vendor/qpdf/qpdf.js';
 import '../browser/qpdf-core.js';
+import { qpdfFixture } from './encrypted-fixture.mjs';
 // UMD publishes exports in Node and PDFLib on globalThis in a browser.
 globalThis.PDFLib = pdfLib;
 const { mergePdfFiles } = await import('../browser/merge.js');
@@ -130,22 +131,6 @@ test('browser cancellation stops before output is returned', async () => {
     progress: () => { stopped = true; },
   }), /cancelled/);
 });
-
-async function qpdfFixture(bytes, password) {
-  const module = await createQpdf({noInitialRun: true, noFSInit: true});
-  module.FS.init(() => null, () => {}, () => {});
-  module.FS.writeFile('/input.pdf', bytes);
-  try {
-    const status = module.callMain(['/input.pdf', '--encrypt', password, 'test-owner', '256', '--', '/output.pdf']);
-    assert.equal(status, 0);
-    return module.FS.readFile('/output.pdf').slice();
-  } finally {
-    for (const name of ['/input.pdf', '/output.pdf']) {
-      try { module.FS.unlink(name); } catch { /* no output on failure */ }
-    }
-    process.exitCode = 0;
-  }
-}
 
 const decrypt = async (bytes, {password}) => {
   try {

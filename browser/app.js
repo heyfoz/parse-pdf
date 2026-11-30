@@ -7,6 +7,7 @@
  */
 
 import { mergePdfFiles } from './merge.js';
+import { readPageText, hasSparseText, needsPageOcr, applyPageOcr } from './page-text.js';
 
 // Loading the OCR/extraction engine is independent of PDF merging.
 let pdfjsLib;
@@ -96,61 +97,10 @@ function safeStem(name) {
 }
 
 const normalise = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
-const meaningfulChars = (s) => (s.match(/[\p{L}\p{N}]/gu) || []).length;
 
 async function sha1(buffer) {
   const digest = await crypto.subtle.digest('SHA-1', buffer);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/* --------------------------------------------------------------- text layer */
-
-/**
- * Rebuild readable lines from pdf.js text items.
- * Items carry no line breaks, so we infer them from baseline jumps and insert
- * spaces where there is a horizontal gap the PDF encoded as positioning.
- */
-function textFromContent(content) {
-  const lines = [];
-  let line = '';
-  let lastX = null, lastY = null, lastW = 0;
-
-  // Dropping empty flushes matters: a baseline jump and pdf.js's own hasEOL
-  // marker both fire at a line end, and pushing twice doubles every newline.
-  const flush = () => {
-    if (line.trim()) lines.push(line.replace(/\s+$/, ''));
-    line = '';
-    lastX = null;
-  };
-
-  for (const item of content.items) {
-    if (typeof item.str !== 'string') continue;
-    const x = item.transform[4];
-    const y = item.transform[5];
-    const size = item.height || 10;
-
-    if (lastY !== null) {
-      const drop = Math.abs(y - lastY);
-      if (drop > size * 0.5) {
-        const paragraph = drop > size * 1.8;   // a wider gap is a real break
-        flush();
-        if (paragraph && lines.length && lines[lines.length - 1] !== '') lines.push('');
-      }
-    }
-
-    if (lastX !== null) {
-      const gap = x - (lastX + lastW);
-      if (gap > size * 0.18 && !line.endsWith(' ') && !item.str.startsWith(' ')) line += ' ';
-    }
-
-    line += item.str;
-    lastX = x; lastY = y; lastW = item.width || 0;
-
-    if (item.hasEOL) flush();
-  }
-  if (line.trim()) lines.push(line.replace(/\s+$/, ''));
-
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /* ------------------------------------------------------------ image decode */
@@ -253,7 +203,6 @@ function options() {
     ocrImages: $('ocrImages').checked,
     savePages: $('savePages').checked,
     minPx: Number($('minPx').value) || 0,
-    minChars: 24,
   };
 }
 
@@ -272,7 +221,11 @@ async function extractDocument(entry, opts, onProgress) {
   };
 
   const needOcr = opts.ocrMode !== 'off';
-  const scheduler = needOcr ? await getScheduler(opts.lang) : null;
+  let scheduler;
+  const recognize = async (image) => {
+    scheduler ??= getScheduler(opts.lang);
+    return ocr(await scheduler, image);
+  };
   const seenHashes = new Map();
   const scale = opts.dpi / 72;
 
@@ -283,22 +236,10 @@ async function extractDocument(entry, opts, onProgress) {
     const page = await pdf.getPage(n);
     const viewport = page.getViewport({ scale });
 
-    const content = await page.getTextContent();
-    const embedded = textFromContent(content);
-    const hasText = meaningfulChars(embedded) >= opts.minChars;
+    const record = await readPageText(page);
+    const wantsPageOcr = await needsPageOcr(page, record, opts.ocrMode, pdfjsLib.OPS);
 
-    const record = {
-      number: n,
-      text: embedded,
-      embedded,
-      ocrText: '',
-      source: hasText ? 'embedded' : 'empty',
-      confidence: -1,
-    };
-
-    // Render the page when we need pixels: for OCR, or to keep as an export.
     let canvas = null;
-    const wantsPageOcr = needOcr && (opts.ocrMode === 'force' || !hasText);
     if (wantsPageOcr || opts.savePages) {
       canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width);
@@ -386,7 +327,7 @@ async function extractDocument(entry, opts, onProgress) {
 
     // A lone image matching the page's aspect ratio on a text-less page is the
     // scan itself -- we already OCR the render, so skip a duplicate pass.
-    if (!hasText && pageImages.length === 1) {
+    if (hasSparseText(record) && pageImages.length === 1) {
       const only = pageImages[0];
       const pageAspect = viewport.width / viewport.height;
       const imgAspect = only.width / only.height;
@@ -396,19 +337,12 @@ async function extractDocument(entry, opts, onProgress) {
     // --- OCR -------------------------------------------------------------
     const jobs = [];
     if (wantsPageOcr && canvas) {
-      jobs.push(ocr(scheduler, canvas).then((r) => {
-        record.ocrText = r.text;
-        record.confidence = r.confidence;
-        if (r.text) {
-          if (!embedded) { record.text = r.text; record.source = 'ocr'; }
-          else { record.source = 'embedded+ocr'; if (opts.ocrMode === 'force') record.text = r.text; }
-        }
-      }));
+      jobs.push(recognize(canvas).then((result) => applyPageOcr(record, result, opts.ocrMode)));
     }
     if (needOcr && opts.ocrImages) {
       for (const image of pageImages) {
         if (image.isPageScan) continue;
-        jobs.push(ocr(scheduler, image.blob).then((r) => {
+        jobs.push(recognize(image.blob).then((r) => {
           image.ocrText = r.text;
           image.confidence = r.confidence;
         }).catch((err) => doc.warnings.push(`Image OCR failed: ${err.message}`)));
