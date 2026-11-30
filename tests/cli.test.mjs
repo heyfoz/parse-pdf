@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import pdfLib from '../browser/vendor/pdf-lib.min.js';
 import { qpdfFixture } from './encrypted-fixture.mjs';
 
@@ -37,13 +37,17 @@ before(async () => {
   const doc = await pdfLib.PDFDocument.create();
   doc.addPage([420, 140]).drawText('ZX-417', { x: 15, y: 60 });
   doc.addPage([420, 140]);
+  // Generate the same scan even on runners without system fonts.
+  const font = fileURLToPath(import.meta.resolve('pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf'));
+  assert.ok(GlobalFonts.registerFromPath(font, 'ScanFixture'));
   const canvas = createCanvas(840, 280);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = 'white';
   ctx.fillRect(0, 0, 840, 280);
   ctx.fillStyle = 'black';
-  ctx.font = 'bold 64px sans-serif';
+  ctx.font = '64px ScanFixture';
   ctx.fillText('BLUE RIVER', 80, 155);
+  assert.ok(ctx.getImageData(80, 80, 600, 90).data.some(channel => channel === 0), 'scan contains ink');
   const image = await doc.embedPng(canvas.toBuffer('image/png'));
   const scan = doc.addPage([420, 140]);
   scan.drawImage(image, { x: 0, y: 0, width: 420, height: 140 });
