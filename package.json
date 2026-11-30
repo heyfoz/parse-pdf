@@ -1,13 +1,30 @@
 {
   "name": "parse-pdf-web",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Merge PDFs, preserve filled forms, extract text and images, and recognize scanned text with OCR. Files stay in your browser.",
+  "description": "Merge PDFs in the browser and extract page-cited text or OCR locally for agents.",
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
-    "test": "node --test tests/web.test.mjs",
+    "test": "node --test tests/web.test.mjs tests/cli.test.mjs",
     "start": "python3 browser/serve.py"
+  },
+  "bin": {
+    "parse-pdf": "bin/parse-pdf.js"
+  },
+  "files": [
+    "bin",
+    "cli",
+    "browser/page-text.js",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "@tesseract.js-data/eng": "1.0.0",
+    "pdfjs-dist": "4.10.38",
+    "tesseract.js": "6.0.1"
   }
 }

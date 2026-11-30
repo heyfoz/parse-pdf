@@ -14,9 +14,8 @@ out/
 tmp/
 output/
 
-# Node (browser testing only)
+# Node
 node_modules/
-package-lock.json
 
 # OS
 .DS_Store
